@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true  # 🔍 Автоматическое обнаружение сервисов через Eureka
+          lower-case-service-id: true
+
+      routes:
+        # 🎯 Маршрут для User Service
+        - id: user-service
+          uri: lb://user-service  # ⚖️ Load Balancer для user-service
+          predicates:
+            - Path=/api/users/**  # 📍 Префикс пути
+          filters:
+            - name: CircuitBreaker  # ⚡ Circuit Breaker
+              args:
+                name: userService
+                fallbackUri: forward:/fallback/user-service
+            - name: RequestRateLimiter  # 🚦 Rate Limiting
+              args:
+                redis-rate-limiter.replenishRate: 10   # 10 запросов в секунду
+                redis-rate-limiter.burstCapacity: 20   # Максимум 20 запросов
+                key-resolver: "#{@userKeyResolver}"
+            - RewritePath=/api/users/(?<segment>.*), /api/$\{segment}  # 🔄 Перезапись пути
+            - name: Retry  # 🔁 Retry механизм
+              args:
+                retries: 3
+                methods: GET,POST
+                series: SERVER_ERROR
+
+        # 🎯 Маршрут для Actuator endpoints
+        - id: user-service-actuator
+          uri: lb://user-service
+          predicates:
+            - Path=/actuator/user-service/**
+          filters:
+            - RewritePath=/actuator/user-service/(?<segment>.*), /actuator/$\{segment}
+
+# Eureka Client конфигурация
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+
+# Actuator конфигурация
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,routes
+  endpoint:
+    gateway:
+      enabled: true
+    health:
+      show-details: always
+
+server:
+  port: 8080  # 🚪 Порт Gateway

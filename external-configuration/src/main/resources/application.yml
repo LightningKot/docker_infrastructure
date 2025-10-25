@@ -1,0 +1,37 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - classpath:/config/
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/  # 🌐 Адрес Eureka Server
+    register-with-eureka: true  # 📍 Регистрация в Eureka
+    fetch-registry: true  # 📋 Получение реестра сервисов
+    registry-fetch-interval-seconds: 30  # ⏰ Интервал обновления
+
+  instance:
+    prefer-ip-address: true  # 🌐 Использовать IP вместо hostname
+    instance-id: ${spring.cloud.client.ip-address}:${server.port}  # 🆔 Уникальный ID
+    lease-renewal-interval-in-seconds: 30  # 💓 Интервал heartbeat
+    lease-expiration-duration-in-seconds: 90  # ⏳ Время до отметки DOWN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,env
+  endpoint:
+    health:
+      show-details: always
